@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HUD · Exploração de nós</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10161d;
+      --panel: #171f29;
+      --panel-border: #2c3b4d;
+      --text: #e7eef6;
+      --muted: #93a4b8;
+      --cyan: #79d4ee;
+      --amber: #f0b429;
+      --blue: #5b9bff;
+      --green: #3dd68c;
+      --danger: #e07a72;
+      --violet: #b18cff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(121, 212, 238, 0.08), transparent 50%),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.45 "Segoe UI", sans-serif;
+    }
+
+    header, aside, #stage {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+    }
+
+    header {
+      margin: 16px 16px 0;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 650;
+    }
+
+    h1 span, .kicker {
+      color: var(--cyan);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    h1 span { display: block; margin-bottom: 4px; }
+
+    p { margin: 4px 0 0; color: var(--muted); }
+
+    main {
+      height: calc(100vh - 112px);
+      min-height: 640px;
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr) 320px;
+      gap: 16px;
+      padding: 16px;
+    }
+
+    aside, #stage { min-height: 0; }
+
+    aside { padding: 16px; overflow: auto; }
+
+    h2 {
+      margin: 18px 0 10px;
+      color: var(--cyan);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    aside h2:first-child { margin-top: 0; }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: #0f151c;
+      color: var(--text);
+      font: inherit;
+    }
+
+    .slider-row, .check, .actions, .transport {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-row input, .transport { flex: 1; }
+
+    .slider-row strong {
+      min-width: 64px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .check {
+      margin-top: 10px;
+      color: var(--text);
+    }
+
+    .check input { accent-color: var(--cyan); }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: 0.55; cursor: default; }
+
+    .primary { background: var(--cyan); color: #082028; font-weight: 650; }
+    .ghost { background: #243140; color: var(--text); }
+
+    .actions, .transport { margin-top: 14px; }
+    .actions button, .transport button { flex: 1; }
+
+    .about, .validation, .hint {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .validation.valid { color: var(--green); }
+    .validation.invalid { color: var(--danger); }
+
+    #stage {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        #121922;
+      background-size: 32px 32px, 32px 32px, auto;
+    }
+
+    canvas { width: 100%; height: 100%; display: block; }
+
+    .readout, .legend, .tooltip {
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .readout {
+      top: 14px;
+      left: 14px;
+      width: min(360px, calc(100% - 28px));
+      padding: 12px 14px;
+      border: 1px solid rgba(121, 212, 238, 0.45);
+      background: rgba(12, 18, 25, 0.88);
+    }
+
+    .readout strong, .metric b {
+      display: block;
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.12em;
+    }
+
+    .readout em {
+      display: block;
+      margin-top: 2px;
+      font-style: normal;
+      font-size: 15px;
+      line-height: 1.35;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 14px;
+      margin-top: 10px;
+    }
+
+    .metric b { margin-bottom: 2px; }
+    .metric span { font-variant-numeric: tabular-nums; font-size: 18px; }
+
+    .legend {
+      left: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      max-width: calc(100% - 28px);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .legend i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 6px;
+      border-radius: 50%;
+      vertical-align: -1px;
+    }
+
+    .tooltip {
+      display: none;
+      max-width: 220px;
+      padding: 8px 10px;
+      border: 1px solid var(--panel-border);
+      background: rgba(12, 18, 25, 0.94);
+      font-size: 13px;
+    }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border-top: 1px solid var(--panel-border);
+    }
+
+    .timeline input { width: 100%; }
+
+    #step-label { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat {
+      padding: 8px;
+      background: #101820;
+      border-radius: 8px;
+    }
+
+    .stat b {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .order, #log {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .order { flex-direction: row; flex-wrap: wrap; }
+
+    .order li, #log li {
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #243140;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #log li {
+      border-radius: 8px;
+      color: var(--muted);
+    }
+
+    #log li.current { color: var(--text); background: #274055; }
+
+    .error { color: var(--danger); min-height: 1.2em; }
+
+    @media (max-width: 1100px) {
+      main {
+        height: auto;
+        grid-template-columns: 1fr;
+      }
+
+      .canvas-wrap { height: 72vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1><span>Trabalho 7 · Redes P2P</span>HUD de exploração de nós</h1>
+      <p>A animação segue os algoritmos de <code>src/search.py</code>.</p>
+    </div>
+    <div id="network-summary">Carregando rede…</div>
+  </header>
+
+  <main>
+    <aside>
+      <h2>Busca</h2>
+      <label for="config">Rede</label>
+      <select id="config"></select>
+      <p id="validation" class="validation"></p>
+
+      <label for="algorithm">Algoritmo</label>
+      <select id="algorithm">
+        <option value="flooding">Flooding</option>
+        <option value="random_walk">Random Walk</option>
+        <option value="informed_flooding">Informed Flooding</option>
+        <option value="informed_random_walk">Informed Random Walk</option>
+      </select>
+      <p id="about" class="about"></p>
+
+      <label for="origin">Nó de origem</label>
+      <select id="origin"></select>
+
+      <label for="resource">Recurso</label>
+      <select id="resource"></select>
+
+      <label for="ttl">TTL <strong id="ttl-value">5</strong></label>
+      <div class="slider-row">
+        <input id="ttl" type="range" min="0" max="30" value="5">
+      </div>
+
+      <label for="seed">Semente do percurso</label>
+      <input id="seed" type="number" value="0" step="1">
+
+      <label class="check"><input id="warm" type="checkbox"> Cache aquecido antes desta busca</label>
+
+      <div class="actions">
+        <button id="run" class="primary" type="button">Executar</button>
+        <button id="download" class="ghost" type="button">Baixar rastreamento</button>
+      </div>
+      <p id="error" class="error"></p>
+
+      <h2>Aparência</h2>
+      <label for="layout">Disposição dos nós</label>
+      <select id="layout">
+        <option value="ring">Anel</option>
+        <option value="force">Força</option>
+      </select>
+      <label class="check"><input id="show-ids" type="checkbox" checked> Mostrar identificadores</label>
+      <label class="check"><input id="show-order" type="checkbox" checked> Mostrar ordem da exploração</label>
+      <label class="check"><input id="reveal" type="checkbox" checked> Revelar quem possui o recurso</label>
+      <label class="check"><input id="autoplay" type="checkbox" checked> Reproduzir ao executar</label>
+      <div class="actions">
+        <button id="relayout" class="ghost" type="button">Reorganizar</button>
+      </div>
+
+      <h2>Velocidade</h2>
+      <label for="speed">Intervalo entre passos <strong id="speed-value">520 ms</strong></label>
+      <div class="slider-row">
+        <input id="speed" type="range" min="80" max="1600" step="20" value="520">
+      </div>
+      <p class="hint">Espaço reproduz ou pausa. As setas mudam o passo.</p>
+    </aside>
+
+    <section id="stage">
+      <div class="canvas-wrap">
+        <canvas id="graph"></canvas>
+        <div class="readout">
+          <strong id="live-kicker">Aguardando</strong>
+          <em id="live-title">Nenhuma busca</em>
+          <div class="metrics">
+            <div class="metric"><b>Mensagens</b><span id="live-messages">0</span></div>
+            <div class="metric"><b>Nós</b><span id="live-nodes">0</span></div>
+            <div class="metric"><b>TTL</b><span id="live-ttl">—</span></div>
+            <div class="metric"><b>Cache</b><span id="live-cache">—</span></div>
+          </div>
+        </div>
+        <div id="legend" class="legend"></div>
+        <div id="tooltip" class="tooltip"></div>
+      </div>
+      <div class="timeline">
+        <div class="transport">
+          <button id="play" class="ghost" type="button">Reproduzir</button>
+          <button id="prev" class="ghost" type="button">Anterior</button>
+          <button id="next" class="ghost" type="button">Próximo</button>
+          <button id="reset" class="ghost" type="button">Reiniciar</button>
+        </div>
+        <input id="scrub" type="range" min="0" max="0" value="0" disabled>
+        <span id="step-label">0/0</span>
+      </div>
+    </section>
+
+    <aside>
+      <h2>Telemetria</h2>
+      <div class="stats">
+        <div class="stat"><b>Algoritmo</b><span id="stat-algorithm">—</span></div>
+        <div class="stat"><b>Resultado</b><span id="stat-result">—</span></div>
+        <div class="stat"><b>Requisições</b><span id="stat-request">0</span></div>
+        <div class="stat"><b>Respostas</b><span id="stat-response">0</span></div>
+        <div class="stat"><b>Total</b><span id="stat-total">0</span></div>
+        <div class="stat"><b>Nós envolvidos</b><span id="stat-nodes">0</span></div>
+      </div>
+
+      <h2>Ordem da exploração</h2>
+      <ol id="order" class="order"></ol>
+
+      <h2>Passo atual</h2>
+      <p id="current-step" class="about">Execute uma busca para ver os nós sendo explorados.</p>
+
+      <h2>Registro</h2>
+      <ol id="log"></ol>
+    </aside>
+  </main>
+
+  <script>
+    const ABOUT = {
+      flooding: "A origem envia a busca aos vizinhos, que propagam até o TTL. Um nó visitado não recebe a mesma busca outra vez.",
+      random_walk: "A origem segue por um vizinho sorteado a cada passo, no máximo até o TTL. O percurso pode repetir nós e não encontrar o recurso.",
+      informed_flooding: "Funciona como o Flooding e guarda, no caminho de volta, onde o recurso foi encontrado. Com o cache aquecido, a origem consulta essa informação antes de inundar a rede.",
+      informed_random_walk: "A caminhada aleatória consulta o cache local antes de seguir. Se a informação for válida, a busca vai direto ao nó que possui o recurso."
+    };
+
+    const LABELS = {
+      flooding: "Flooding",
+      random_walk: "Random Walk",
+      informed_flooding: "Informed Flooding",
+      informed_random_walk: "Informed Random Walk"
+    };
+
+    const COLORS = {
+      idle: "#1d2836",
+      current: "#e8f4ff",
+      frontier: "#f0b429",
+      visited: "#3d8bfd",
+      reached: "#8d74e8",
+      expired: "#d4655d",
+      found: "#3dd68c",
+      origin: "#79d4ee",
+      request: "#f0b429",
+      response: "#3dd68c",
+      edge: "rgba(186, 204, 222, 0.2)"
+    };
+
+    const LEGEND = [
+      ["origin", "Origem"],
+      ["current", "Explorando"],
+      ["frontier", "Mensagem a caminho"],
+      ["visited", "Explorado"],
+      ["expired", "TTL esgotado"],
+      ["reached", "Alcançado"],
+      ["found", "Recurso encontrado"],
+      ["request", "Requisição"],
+      ["response", "Resposta"]
+    ];
+
+    const canvas = document.getElementById("graph");
+    const ctx = canvas.getContext("2d");
+    const tooltip = document.getElementById("tooltip");
+
+    const fields = {
+      config: document.getElementById("config"),
+      algorithm: document.getElementById("algorithm"),
+      origin: document.getElementById("origin"),
+      resource: document.getElementById("resource"),
+      ttl: document.getElementById("ttl"),
+      seed: document.getElementById("seed"),
+      warm: document.getElementById("warm"),
+      layout: document.getElementById("layout"),
+      showIds: document.getElementById("show-ids"),
+      showOrder: document.getElementById("show-order"),
+      reveal: document.getElementById("reveal"),
+      autoplay: document.getElementById("autoplay"),
+      speed: document.getElementById("speed")
+    };
+
+    let network = null;
+    let positions = {};
+    let customLayout = false;
+    let lastResult = null;
+    let trace = [];
+    let stepIndex = -1;
+    let playing = false;
+    let stepStartedAt = 0;
+    let visual = emptyVisual();
+    let hoverId = null;
+    let dragId = null;
+    let viewWidth = 1;
+    let viewHeight = 1;
+
+    function emptyVisual() {
+      return {
+        nodes: {},
+        edges: {},
+        order: {},
+        visits: {},
+        cache: {},
+        sequence: 0,
+        current: null,
+        origin: null,
+        resource: null,
+        request: 0,
+        response: 0,
+        ttl: null,
+        cacheHit: false,
+        done: false,
+        summary: null,
+        active: null
+      };
+    }
+
+    function natural(left, right) {
+      return left.localeCompare(right, "pt", { numeric: true });
+    }
+
+    function delay() {
+      return Number(fields.speed.value);
+    }
+
+    function informed(algorithm) {
+      return algorithm === "informed_flooding" || algorithm === "informed_random_walk";
+    }
+
+    function edgeKey(source, target) {
+      return [source, target].sort(natural).join("|");
+    }
+
+    function loadSettings() {
+      try {
+        return JSON.parse(localStorage.getItem("p2p-hud") || "{}");
+      } catch (error) {
+        return {};
+      }
+    }
+
+    function saveSettings() {
+      localStorage.setItem("p2p-hud", JSON.stringify({
+        config: fields.config.value,
+        algorithm: fields.algorithm.value,
+        origin: fields.origin.value,
+        resource: fields.resource.value,
+        ttl: Number(fields.ttl.value),
+        seed: fields.seed.value,
+        warm: fields.warm.checked,
+        layout: fields.layout.value,
+        showIds: fields.showIds.checked,
+        showOrder: fields.showOrder.checked,
+        reveal: fields.reveal.checked,
+        autoplay: fields.autoplay.checked,
+        speed: Number(fields.speed.value)
+      }));
+    }
+
+    function applySettings(settings) {
+      if (settings.algorithm) fields.algorithm.value = settings.algorithm;
+      if (settings.layout) fields.layout.value = settings.layout;
+      if (Number.isFinite(settings.ttl)) fields.ttl.value = String(settings.ttl);
+      if (settings.seed !== undefined) fields.seed.value = settings.seed;
+      if (Number.isFinite(settings.speed)) fields.speed.value = String(settings.speed);
+      fields.warm.checked = Boolean(settings.warm);
+      if (typeof settings.showIds === "boolean") fields.showIds.checked = settings.showIds;
+      if (typeof settings.showOrder === "boolean") fields.showOrder.checked = settings.showOrder;
+      if (typeof settings.reveal === "boolean") fields.reveal.checked = settings.reveal;
+      if (typeof settings.autoplay === "boolean") fields.autoplay.checked = settings.autoplay;
+      syncLabels();
+    }
+
+    function syncLabels() {
+      document.getElementById("ttl-value").textContent = fields.ttl.value;
+      document.getElementById("speed-value").textContent = `${fields.speed.value} ms`;
+      document.getElementById("about").textContent = ABOUT[fields.algorithm.value] || "";
+      const randomWalk = fields.algorithm.value.includes("random");
+      fields.seed.disabled = !randomWalk;
+    }
+
+    async function loadConfigs(preferred) {
+      const response = await fetch("/api/configs");
+      const data = await response.json();
+      fields.config.innerHTML = "";
+
+      data.configs.forEach((name) => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        fields.config.appendChild(option);
+      });
+
+      if (preferred && data.configs.includes(preferred)) {
+        fields.config.value = preferred;
+      } else if (data.configs.includes("rede.json")) {
+        fields.config.value = "rede.json";
+      }
+    }
+
+    async function loadNetwork(preferredOrigin, preferredResource) {
+      const response = await fetch(`/api/network?config=${encodeURIComponent(fields.config.value)}`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Não foi possível carregar a rede.");
+      }
+
+      const nodes = {};
+      data.nodes.forEach((node) => {
+        nodes[node.id] = node;
+      });
+
+      network = {
+        nodes,
+        edges: data.edges,
+        valid: data.valid,
+        numNodes: data.num_nodes,
+        minNeighbors: data.min_neighbors,
+        maxNeighbors: data.max_neighbors
+      };
+
+      const validation = document.getElementById("validation");
+      validation.textContent = data.valid
+        ? `${data.nodes.length} nós · ${data.edges.length} arestas · rede válida`
+        : data.validation;
+      validation.className = `validation ${data.valid ? "valid" : "invalid"}`;
+
+      document.getElementById("network-summary").textContent =
+        `${fields.config.value} · ${data.num_nodes} nós · grau ${data.min_neighbors}–${data.max_neighbors}`;
+
+      fillSelect(fields.origin, Object.keys(nodes).sort(natural), preferredOrigin || "n1");
+
+      const resources = [...new Set(data.nodes.flatMap((node) => node.resources))].sort(natural);
+      fillSelect(fields.resource, resources, preferredResource || "r9");
+      const missing = document.createElement("option");
+      missing.value = "r999";
+      missing.textContent = "recurso inexistente (r999)";
+      fields.resource.appendChild(missing);
+      if (preferredResource === "r999") fields.resource.value = "r999";
+
+      customLayout = false;
+      layoutNodes();
+      trace = [];
+      stepIndex = -1;
+      lastResult = null;
+      playing = false;
+      rebuild();
+    }
+
+    function fillSelect(select, values, preferred) {
+      select.innerHTML = "";
+      values.forEach((value) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        select.appendChild(option);
+      });
+      if (values.includes(preferred)) select.value = preferred;
+    }
+
+    function layoutNodes() {
+      if (!network) return;
+      const ids = Object.keys(network.nodes).sort(natural);
+      positions = fields.layout.value === "force" ? layoutForce(ids) : layoutRing(ids);
+    }
+
+    function layoutRing(ids) {
+      const placed = {};
+      ids.forEach((id, index) => {
+        const angle = (index / ids.length) * Math.PI * 2 - Math.PI / 2;
+        placed[id] = {
+          x: 0.5 + Math.cos(angle) * 0.36,
+          y: 0.5 + Math.sin(angle) * 0.36
+        };
+      });
+      return placed;
+    }
+
+    function layoutForce(ids) {
+      if (ids.length === 1) return { [ids[0]]: { x: 0.5, y: 0.5 } };
+
+      const placed = layoutRing(ids);
+      Object.values(placed).forEach((point) => {
+        point.x = (point.x - 0.5) * 2;
+        point.y = (point.y - 0.5) * 2;
+      });
+
+      for (let iteration = 0; iteration < 280; iteration += 1) {
+        for (let i = 0; i < ids.length; i += 1) {
+          for (let j = i + 1; j < ids.length; j += 1) {
+            const a = placed[ids[i]];
+            const b = placed[ids[j]];
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            const distance = Math.hypot(dx, dy) || 0.01;
+            const force = 0.045 / (distance * distance);
+            dx = (dx / distance) * force;
+            dy = (dy / distance) * force;
+            a.x -= dx;
+            a.y -= dy;
+            b.x += dx;
+            b.y += dy;
+          }
+        }
+
+        network.edges.forEach(([source, target]) => {
+          const a = placed[source];
+          const b = placed[target];
+          if (!a || !b) return;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          a.x += dx * 0.018;
+          a.y += dy * 0.018;
+          b.x -= dx * 0.018;
+          b.y -= dy * 0.018;
+        });
+
+        ids.forEach((id) => {
+          placed[id].x *= 0.985;
+          placed[id].y *= 0.985;
+        });
+      }
+
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      Object.values(placed).forEach((point) => {
+        minX = Math.min(minX, point.x);
+        minY = Math.min(minY, point.y);
+        maxX = Math.max(maxX, point.x);
+        maxY = Math.max(maxY, point.y);
+      });
+      const spanX = maxX - minX || 1;
+      const spanY = maxY - minY || 1;
+      ids.forEach((id) => {
+        placed[id] = {
+          x: 0.12 + ((placed[id].x - minX) / spanX) * 0.76,
+          y: 0.12 + ((placed[id].y - minY) / spanY) * 0.76
+        };
+      });
+      return placed;
+    }
+
+    function freshState() {
+      const state = emptyVisual();
+      if (!network) return state;
+
+      Object.keys(network.nodes).forEach((id) => {
+        state.nodes[id] = { status: "idle" };
+      });
+
+      const initialCache = lastResult && lastResult.initial_cache ? lastResult.initial_cache : {};
+      Object.entries(initialCache).forEach(([node, entries]) => {
+        state.cache[node] = { ...entries };
+      });
+
+      return state;
+    }
+
+    function explore(state, node) {
+      const data = state.nodes[node];
+      if (!data) return;
+
+      if (
+        state.current &&
+        state.current !== node &&
+        state.nodes[state.current] &&
+        state.nodes[state.current].status === "current"
+      ) {
+        state.nodes[state.current].status = "visited";
+      }
+
+      if (data.status !== "found") data.status = "current";
+      state.current = node;
+
+      if (!state.order[node]) {
+        state.sequence += 1;
+        state.order[node] = state.sequence;
+      }
+
+      state.visits[node] = (state.visits[node] || 0) + 1;
+    }
+
+    function applyEvent(state, event) {
+      state.request = event.request_messages ?? state.request;
+      state.response = event.response_messages ?? state.response;
+      if (event.ttl !== undefined) state.ttl = event.ttl;
+
+      if (event.kind === "start") {
+        state.origin = event.node;
+        state.resource = event.resource;
+      }
+
+      if (event.kind === "process") explore(state, event.node);
+
+      if (event.kind === "cache_hit") {
+        state.cacheHit = true;
+        if (event.node && !state.order[event.node]) explore(state, event.node);
+      }
+
+      if (event.kind === "message" || event.kind === "response") {
+        state.edges[edgeKey(event.source, event.target)] = {
+          phase: event.kind === "message" ? "request" : "response",
+          source: event.source,
+          target: event.target
+        };
+        state.active = event;
+        const target = state.nodes[event.target];
+        if (event.kind === "message" && target && (target.status === "idle" || target.status === "expired")) {
+          target.status = "frontier";
+        }
+      }
+
+      if (event.kind === "found" && state.nodes[event.node]) {
+        state.nodes[event.node].status = "found";
+        state.found = event.node;
+        if (!state.order[event.node]) {
+          state.sequence += 1;
+          state.order[event.node] = state.sequence;
+          state.visits[event.node] = (state.visits[event.node] || 0) + 1;
+        }
+      }
+
+      if (event.kind === "ttl_expired" && state.nodes[event.node] && state.nodes[event.node].status !== "found") {
+        state.nodes[event.node].status = "expired";
+      }
+
+      if (event.kind === "cache_store") {
+        state.cache[event.node] = state.cache[event.node] || {};
+        state.cache[event.node][event.resource] = event.target;
+      }
+
+      if (event.kind === "end") {
+        state.done = true;
+        state.summary = event;
+        if (event.cache_hit) state.cacheHit = true;
+        (event.visited_nodes || []).forEach((id) => {
+          const node = state.nodes[id];
+          if (node && (node.status === "idle" || node.status === "frontier")) {
+            node.status = "reached";
+          }
+        });
+        if (event.found_node && state.nodes[event.found_node]) {
+          state.nodes[event.found_node].status = "found";
+        }
+        if (state.current && state.nodes[state.current] && state.nodes[state.current].status === "current") {
+          state.nodes[state.current].status = "visited";
+        }
+      }
+    }
+
+    function rebuild() {
+      visual = freshState();
+      const limit = Math.min(stepIndex, trace.length - 1);
+
+      for (let index = 0; index <= limit; index += 1) {
+        applyEvent(visual, trace[index]);
+      }
+
+      const current = trace[stepIndex];
+      if (!current || (current.kind !== "message" && current.kind !== "response")) {
+        visual.active = null;
+      }
+
+      renderPanels();
+    }
+
+    function involvedCount() {
+      if (visual.done && visual.summary) return visual.summary.nodes_involved;
+      return Object.values(visual.nodes).filter((node) => node.status !== "idle").length;
+    }
+
+    function cacheText() {
+      if (!informed(fields.algorithm.value)) return "—";
+      return visual.cacheHit ? "sim" : "não";
+    }
+
+    function renderPanels() {
+      const total = visual.request + visual.response;
+      const nodeCount = network ? Object.keys(network.nodes).length : 0;
+      const current = trace[stepIndex];
+
+      document.getElementById("live-kicker").textContent = LABELS[fields.algorithm.value] || "Busca";
+      document.getElementById("live-title").textContent = current ? current.text : "Rede pronta";
+      document.getElementById("live-messages").textContent = String(total);
+      document.getElementById("live-nodes").textContent = `${involvedCount()}/${nodeCount}`;
+      document.getElementById("live-ttl").textContent = visual.ttl === null || visual.ttl === undefined ? "—" : String(visual.ttl);
+      document.getElementById("live-cache").textContent = cacheText();
+
+      document.getElementById("stat-algorithm").textContent = LABELS[fields.algorithm.value] || "—";
+      document.getElementById("stat-request").textContent = String(visual.request);
+      document.getElementById("stat-response").textContent = String(visual.response);
+      document.getElementById("stat-total").textContent = String(total);
+      document.getElementById("stat-nodes").textContent = String(involvedCount());
+
+      let result = "em andamento";
+      if (!trace.length) result = "—";
+      else if (!visual.done) result = stepIndex < 0 ? "pronta" : "explorando";
+      else if (visual.summary && visual.summary.found) result = `encontrado em ${visual.summary.found_node}`;
+      else result = "não encontrado";
+      document.getElementById("stat-result").textContent = result;
+
+      const order = document.getElementById("order");
+      order.innerHTML = "";
+      Object.entries(visual.order)
+        .sort((left, right) => left[1] - right[1])
+        .forEach(([id, position]) => {
+          const item = document.createElement("li");
+          const visits = visual.visits[id] || 1;
+          item.textContent = visits > 1 ? `${position}. ${id} ×${visits}` : `${position}. ${id}`;
+          order.appendChild(item);
+        });
+
+      document.getElementById("current-step").textContent = current
+        ? current.text
+        : "Execute uma busca para ver os nós sendo explorados.";
+
+      const log = document.getElementById("log");
+      log.innerHTML = "";
+      trace.slice(0, stepIndex + 1).forEach((event, index) => {
+        if (!event.text) return;
+        const item = document.createElement("li");
+        item.textContent = event.text;
+        if (index === stepIndex) item.className = "current";
+        log.appendChild(item);
+      });
+      const highlighted = log.querySelector(".current");
+      if (highlighted) highlighted.scrollIntoView({ block: "nearest" });
+
+      const scrub = document.getElementById("scrub");
+      scrub.max = String(Math.max(trace.length - 1, 0));
+      scrub.value = String(Math.max(stepIndex, 0));
+      scrub.disabled = trace.length === 0;
+      document.getElementById("step-label").textContent = trace.length
+        ? `${Math.max(stepIndex + 1, 0)}/${trace.length}`
+        : "0/0";
+      document.getElementById("play").textContent = playing ? "Pausar" : "Reproduzir";
+    }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      viewWidth = rect.width;
+      viewHeight = rect.height;
+      canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+      canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    function pointOf(id) {
+      const point = positions[id] || { x: 0.5, y: 0.5 };
+      const pad = 78;
+      return {
+        x: pad + point.x * Math.max(viewWidth - pad * 2, 1),
+        y: pad + point.y * Math.max(viewHeight - pad * 2, 1)
+      };
+    }
+
+    function nodeRadius() {
+      const count = network ? Object.keys(network.nodes).length : 1;
+      if (count > 16) return 18;
+      if (count > 10) return 22;
+      return 26;
+    }
+
+    function draw(now) {
+      resize();
+      ctx.clearRect(0, 0, viewWidth, viewHeight);
+      if (!network) return;
+
+      const radius = nodeRadius();
+      network.edges.forEach(([source, target]) => {
+        drawEdge(source, target, visual.edges[edgeKey(source, target)] || null);
+      });
+
+      if (visual.active) {
+        drawParticle(visual.active, progress(now));
+      }
+
+      Object.keys(network.nodes).sort(natural).forEach((id) => {
+        drawNode(id, radius, now);
+      });
+    }
+
+    function drawEdge(source, target, mark) {
+      const from = pointOf(source);
+      const to = pointOf(target);
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.strokeStyle = mark ? COLORS[mark.phase] : COLORS.edge;
+      ctx.lineWidth = mark ? 3 : 1.5;
+      ctx.stroke();
+    }
+
+    function progress(now) {
+      if (!playing || !visual.active) return 1;
+      return Math.max(0, Math.min(1, (now - stepStartedAt) / delay()));
+    }
+
+    function drawParticle(event, amount) {
+      const from = pointOf(event.source);
+      const to = pointOf(event.target);
+      const x = from.x + (to.x - from.x) * amount;
+      const y = from.y + (to.y - from.y) * amount;
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = event.kind === "response" ? COLORS.response : COLORS.request;
+      ctx.fill();
+    }
+
+    function drawNode(id, radius, now) {
+      const point = pointOf(id);
+      const status = visual.nodes[id] ? visual.nodes[id].status : "idle";
+      const drawnRadius = status === "current" ? radius * (1 + 0.06 * Math.sin(now / 180)) : radius;
+      const node = network.nodes[id];
+      const ownsResource = fields.reveal.checked && node.resources.includes(fields.resource.value);
+
+      if (ownsResource) {
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, drawnRadius + 7, 0, Math.PI * 2);
+        ctx.strokeStyle = COLORS.found;
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, drawnRadius, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS[status] || COLORS.idle;
+      ctx.fill();
+      ctx.lineWidth = id === visual.origin ? 3 : 1.5;
+      ctx.strokeStyle = id === visual.origin ? COLORS.origin : "rgba(8, 12, 18, 0.45)";
+      ctx.stroke();
+
+      const lightText = status === "current" || status === "frontier" || status === "found";
+      ctx.fillStyle = lightText ? "#102033" : "#e7eef6";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `650 ${radius > 20 ? 13 : 11}px Segoe UI`;
+      if (fields.showIds.checked) ctx.fillText(id, point.x, point.y);
+
+      if (fields.showOrder.checked && visual.order[id]) {
+        const badge = String(visual.order[id]);
+        ctx.beginPath();
+        ctx.arc(point.x + drawnRadius * 0.72, point.y - drawnRadius * 0.72, 9, 0, Math.PI * 2);
+        ctx.fillStyle = "#081018";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = COLORS.origin;
+        ctx.stroke();
+        ctx.fillStyle = "#e7eef6";
+        ctx.font = "11px Segoe UI";
+        ctx.fillText(badge, point.x + drawnRadius * 0.72, point.y - drawnRadius * 0.72);
+      }
+
+      if (visual.cache[id] && Object.keys(visual.cache[id]).length) {
+        ctx.beginPath();
+        ctx.arc(point.x, point.y + drawnRadius + 8, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = COLORS.reached;
+        ctx.fill();
+      }
+    }
+
+    function nodeAt(x, y) {
+      if (!network) return null;
+      const radius = nodeRadius() + 6;
+      let found = null;
+      Object.keys(network.nodes).forEach((id) => {
+        const point = pointOf(id);
+        if (Math.hypot(point.x - x, point.y - y) <= radius) found = id;
+      });
+      return found;
+    }
+
+    function showTooltip(id, x, y) {
+      if (!id || !network.nodes[id]) {
+        tooltip.style.display = "none";
+        return;
+      }
+
+      const node = network.nodes[id];
+      const status = visual.nodes[id] ? visual.nodes[id].status : "idle";
+      const cache = visual.cache[id] ? JSON.stringify(visual.cache[id]) : "vazio";
+      const visits = visual.visits[id] || 0;
+      tooltip.innerHTML =
+        `<strong>${id}</strong><br>` +
+        `Estado: ${status}<br>` +
+        `Recursos: ${node.resources.join(", ")}<br>` +
+        `Vizinhos: ${node.neighbors.join(", ")}<br>` +
+        `Visitas: ${visits}<br>` +
+        `Cache: ${cache}`;
+      tooltip.style.display = "block";
+      tooltip.style.left = `${Math.min(x + 14, viewWidth - 230)}px`;
+      tooltip.style.top = `${Math.min(y + 14, viewHeight - 130)}px`;
+    }
+
+    function tick(now) {
+      if (playing && trace.length && stepIndex < trace.length - 1 && now - stepStartedAt >= delay()) {
+        stepIndex += 1;
+        stepStartedAt = now;
+        rebuild();
+      } else if (playing && stepIndex >= trace.length - 1) {
+        playing = false;
+        renderPanels();
+      }
+
+      draw(now);
+      requestAnimationFrame(tick);
+    }
+
+    async function runSearch() {
+      document.getElementById("error").textContent = "";
+      document.getElementById("run").disabled = true;
+      saveSettings();
+
+      try {
+        const response = await fetch("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            config: fields.config.value,
+            algorithm: fields.algorithm.value,
+            node_id: fields.origin.value,
+            resource_id: fields.resource.value,
+            ttl: Number(fields.ttl.value),
+            seed: Number.parseInt(fields.seed.value, 10) || 0,
+            warm_cache: fields.warm.checked
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "A busca falhou.");
+
+        lastResult = data;
+        trace = data.trace || [];
+        stepIndex = -1;
+        playing = false;
+        rebuild();
+
+        if (fields.autoplay.checked && trace.length) {
+          playing = true;
+          stepStartedAt = 0;
+          renderPanels();
+        }
+      } catch (error) {
+        document.getElementById("error").textContent = error.message;
+      } finally {
+        document.getElementById("run").disabled = false;
+      }
+    }
+
+    function play() {
+      if (!trace.length) return;
+      if (playing) {
+        playing = false;
+      } else {
+        if (stepIndex >= trace.length - 1) {
+          stepIndex = -1;
+          rebuild();
+        }
+        playing = true;
+        stepStartedAt = 0;
+      }
+      renderPanels();
+    }
+
+    function move(delta) {
+      if (!trace.length) return;
+      playing = false;
+      stepIndex = Math.max(-1, Math.min(trace.length - 1, stepIndex + delta));
+      rebuild();
+    }
+
+    function downloadTrace() {
+      if (!lastResult) return;
+      const blob = new Blob([JSON.stringify(lastResult, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `exploracao-${lastResult.algorithm}.json`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    function bind() {
+      document.getElementById("legend").innerHTML = LEGEND.map(([key, label]) =>
+        `<span><i style="background:${COLORS[key]}"></i>${label}</span>`
+      ).join("");
+
+      fields.ttl.addEventListener("input", () => {
+        syncLabels();
+        saveSettings();
+      });
+      fields.speed.addEventListener("input", () => {
+        syncLabels();
+        saveSettings();
+      });
+      fields.algorithm.addEventListener("change", () => {
+        syncLabels();
+        saveSettings();
+      });
+      ["origin", "resource", "seed", "warm", "showIds", "showOrder", "reveal", "autoplay"].forEach((name) => {
+        fields[name].addEventListener("change", () => {
+          saveSettings();
+          if (name === "showIds" || name === "showOrder" || name === "reveal") renderPanels();
+        });
+      });
+
+      fields.config.addEventListener("change", async () => {
+        saveSettings();
+        try {
+          await loadNetwork(fields.origin.value, fields.resource.value);
+        } catch (error) {
+          document.getElementById("error").textContent = error.message;
+        }
+      });
+
+      fields.layout.addEventListener("change", () => {
+        customLayout = false;
+        layoutNodes();
+        saveSettings();
+      });
+
+      document.getElementById("relayout").addEventListener("click", () => {
+        customLayout = false;
+        layoutNodes();
+      });
+      document.getElementById("run").addEventListener("click", runSearch);
+      document.getElementById("play").addEventListener("click", play);
+      document.getElementById("prev").addEventListener("click", () => move(-1));
+      document.getElementById("next").addEventListener("click", () => move(1));
+      document.getElementById("reset").addEventListener("click", () => {
+        playing = false;
+        stepIndex = -1;
+        rebuild();
+      });
+      document.getElementById("download").addEventListener("click", downloadTrace);
+      document.getElementById("scrub").addEventListener("input", (event) => {
+        playing = false;
+        stepIndex = Number(event.target.value);
+        rebuild();
+      });
+
+      window.addEventListener("keydown", (event) => {
+        const typing = event.target.matches("input, select, textarea");
+        if (event.code === "Space" && !typing) {
+          event.preventDefault();
+          play();
+        }
+        if (event.code === "ArrowRight" && !typing) move(1);
+        if (event.code === "ArrowLeft" && !typing) move(-1);
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        if (dragId && positions[dragId]) {
+          const pad = 78;
+          positions[dragId] = {
+            x: Math.min(0.96, Math.max(0.04, (x - pad) / Math.max(viewWidth - pad * 2, 1))),
+            y: Math.min(0.96, Math.max(0.04, (y - pad) / Math.max(viewHeight - pad * 2, 1)))
+          };
+          customLayout = true;
+          tooltip.style.display = "none";
+          return;
+        }
+        hoverId = nodeAt(x, y);
+        canvas.style.cursor = hoverId ? "grab" : "default";
+        showTooltip(hoverId, x, y);
+      });
+
+      canvas.addEventListener("pointerdown", (event) => {
+        const rect = canvas.getBoundingClientRect();
+        dragId = nodeAt(event.clientX - rect.left, event.clientY - rect.top);
+        if (dragId) canvas.setPointerCapture(event.pointerId);
+      });
+
+      canvas.addEventListener("pointerup", () => {
+        dragId = null;
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        if (!dragId) tooltip.style.display = "none";
+      });
+
+      window.addEventListener("resize", resize);
+    }
+
+    async function init() {
+      bind();
+      const settings = loadSettings();
+      applySettings(settings);
+      await loadConfigs(settings.config);
+      await loadNetwork(settings.origin, settings.resource);
+      requestAnimationFrame(tick);
+      if (fields.autoplay.checked) runSearch();
+    }
+
+    init().catch((error) => {
+      document.getElementById("error").textContent = error.message;
+    });
+  </script>
+</body>
+</html>

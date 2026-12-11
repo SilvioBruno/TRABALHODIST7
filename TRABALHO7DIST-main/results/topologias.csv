@@ -1,0 +1,13 @@
+topology,algorithm,repetitions,success_rate,average_messages,average_nodes
+8,flooding,30,100.0,8,8
+8,random_walk,30,80.0,8,4.3
+8,informed_flooding,30,100.0,8,8
+8,informed_random_walk,30,80.0,8,4.3
+12,flooding,30,100.0,7,7
+12,random_walk,30,73.33333333333333,6.6,4.1
+12,informed_flooding,30,100.0,7,7
+12,informed_random_walk,30,73.33333333333333,6.6,4.1
+20,flooding,30,100.0,8,8
+20,random_walk,30,63.33333333333333,8.466666666666667,5.033333333333333
+20,informed_flooding,30,100.0,8,8
+20,informed_random_walk,30,63.33333333333333,8.466666666666667,5.033333333333333

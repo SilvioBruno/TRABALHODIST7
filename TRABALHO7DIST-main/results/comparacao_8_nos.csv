@@ -1,0 +1,5 @@
+algorithm,repetitions,success_rate,average_messages,average_nodes
+flooding,30,100.0,8,8
+random_walk,30,80.0,8,4.3
+informed_flooding,30,100.0,8,8
+informed_random_walk,30,80.0,8,4.3

@@ -1,0 +1,11 @@
+algorithm,attempt,found,cache_hit,total_messages,nodes_involved
+informed_flooding,1,True,False,9,8
+informed_flooding,2,True,True,2,2
+informed_flooding,3,True,True,2,2
+informed_flooding,4,True,True,2,2
+informed_flooding,5,True,True,2,2
+informed_random_walk,1,True,False,10,5
+informed_random_walk,2,True,True,2,2
+informed_random_walk,3,True,True,2,2
+informed_random_walk,4,True,True,2,2
+informed_random_walk,5,True,True,2,2
